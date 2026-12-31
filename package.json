@@ -1,0 +1,32 @@
+{
+  "name": "futuretensor-web",
+  "version": "0.1.0",
+  "description": "FutureTensor for the browser: parallel byte-range planned, ring-buffered WebGPU .safetensors weight loader with warm OPFS/host-memory RSI restarts. Inspired by LightSeek Foundation's FutureTensor.",
+  "license": "MIT",
+  "author": "Anusheel Bhushan",
+  "homepage": "https://futuretensor-web.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anusheel/futuretensor-web.git"
+  },
+  "keywords": [
+    "safetensors",
+    "futuretensor",
+    "webgpu",
+    "llm",
+    "gpu",
+    "weights",
+    "inference",
+    "ml"
+  ],
+  "type": "module",
+  "main": "./src/futuretensor.js",
+  "exports": {
+    ".": "./src/futuretensor.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ]
+}

@@ -1,0 +1,1487 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>FutureTensor × use-gpu — Browser-Side AI on Your User's GPU</title>
+  <meta name="description" content="Serve a model once, load it straight into your visitor's GPU VRAM via FutureTensor WebGPU, and run live Cohere Transcribe 2 Nano or Whisper locally with $0 server GPU cost." />
+  <meta property="og:title" content="FutureTensor × use-gpu — Browser-Side AI on WebGPU" />
+  <meta property="og:description" content="Inspired by @lightseekorg FutureTensor: load real .safetensors weights straight into client WebGPU VRAM and stream live Cohere Transcribe 2 Nano (450M) speech-to-text locally." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111111'/%3E%3Crect x='8' y='8' width='16' height='16' fill='%23E12D1E'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --paper: #f7f6f2;
+      --paper-2: #efede7;
+      --ink: #111111;
+      --ink-2: #4b4b46;
+      --ink-3: #787770;
+      --rule: #d8d5cc;
+      --rule-strong: #111111;
+      --vermilion: #e12d1e;
+      --vermilion-soft: #fff4f2;
+      --vermilion-line: #f5c2bd;
+      --cobalt: #0044ff;
+      --cobalt-hover: #0035cc;
+      --cobalt-soft: #f2f6ff;
+      --cobalt-line: #bfd2ff;
+      --emerald: #047857;
+      --emerald-soft: #ecfdf5;
+      --emerald-line: #a7f3d0;
+      --font-sans: "Helvetica Neue", Helvetica, "Inter", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+      letter-spacing: -0.015em;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--cobalt); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Swiss Editorial Masthead */
+    .nav {
+      position: sticky; top: 0; z-index: 60;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 2px solid var(--rule-strong);
+    }
+    .nav-inner {
+      max-width: 1320px; margin: 0 auto; padding: 0 22px; height: 48px;
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    }
+    .nav-brand {
+      font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--ink); display: inline-flex; align-items: center; gap: 10px;
+    }
+    .nav-brand:hover { text-decoration: none; }
+    .swiss-mark {
+      width: 16px; height: 16px; background: var(--vermilion); display: inline-block;
+      position: relative; flex-shrink: 0;
+    }
+    .swiss-mark::after {
+      content: ""; position: absolute; right: 0; bottom: 0; width: 6px; height: 6px; background: var(--ink);
+    }
+    .nav-links {
+      display: flex; align-items: center; gap: 18px;
+      font-family: var(--font-mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .nav-links a { color: var(--ink-2); font-weight: 600; }
+    .nav-links a:hover { color: var(--ink); text-decoration: none; }
+    .nav-cta {
+      background: var(--ink); color: #fff !important; padding: 6px 12px;
+      border-radius: 2px; font-weight: 700;
+    }
+    .nav-cta:hover { background: var(--cobalt); }
+
+    /* Swiss Editorial Hero */
+    .hero {
+      max-width: 1320px; margin: 0 auto; padding: 30px 22px 22px;
+      display: grid; grid-template-columns: 1.35fr 1fr; gap: 28px; align-items: end;
+      border-bottom: 1px solid var(--rule);
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2);
+      margin-bottom: 12px;
+    }
+    .eyebrow-dot { width: 8px; height: 8px; background: var(--emerald); display: inline-block; }
+    .eyebrow-dot.err { background: var(--vermilion); }
+    .hero h1 {
+      font-size: clamp(32px, 4.4vw, 52px);
+      font-weight: 800; line-height: 1.02; letter-spacing: -0.04em;
+      margin: 0; color: var(--ink);
+    }
+    .hero-right { display: flex; flex-direction: column; gap: 14px; }
+    .hero-sub {
+      font-size: 14.5px; line-height: 1.48; color: var(--ink-2); margin: 0;
+    }
+    .hero-sub strong { color: var(--ink); font-weight: 700; }
+    .hero-actions {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 16px; border-radius: 2px; font-size: 12.5px; font-weight: 700;
+      letter-spacing: 0.01em; cursor: pointer; border: 1.5px solid var(--ink); transition: all 0.12s;
+    }
+    .btn-blue { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+    .btn-blue:hover { background: var(--cobalt-hover); border-color: var(--cobalt-hover); }
+    .btn-blue:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-ghost { background: #fff; color: var(--ink); border-color: var(--ink); }
+    .btn-ghost:hover { background: var(--paper); }
+    .btn-ghost:disabled { opacity: 0.45; cursor: not-allowed; }
+    .install-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 7px 8px 7px 12px; border-radius: 2px;
+      background: var(--paper); border: 1px solid var(--rule);
+      font-family: var(--font-mono); font-size: 12px; color: var(--ink);
+    }
+    .copy-mini {
+      border: 1px solid var(--rule); background: #fff; color: var(--ink); border-radius: 2px;
+      padding: 2px 8px; font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
+      text-transform: uppercase; cursor: pointer;
+    }
+    .copy-mini:hover { border-color: var(--ink); }
+
+    /* Main Swiss Editorial Instrument Sheet (Pure White + Architectural Rules) */
+    .stage-container { max-width: 1320px; margin: 18px auto 38px; padding: 0 22px; }
+    .swiss-sheet {
+      background: var(--bg);
+      border: 1.5px solid var(--rule-strong);
+      border-top: 4px solid var(--rule-strong);
+      border-radius: 2px;
+      overflow: hidden;
+      color: var(--ink);
+    }
+    .sheet-titlebar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 8px 16px;
+      background: var(--paper);
+      border-bottom: 1px solid var(--rule);
+    }
+    .titlebar-left { display: flex; align-items: center; gap: 12px; }
+    .fig-tag {
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 800;
+      background: var(--ink); color: #fff; padding: 2px 7px; letter-spacing: 0.06em;
+    }
+    .win-title {
+      font-family: var(--font-mono); font-size: 11.5px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink);
+    }
+    .sheet-pills { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-family: var(--font-mono); font-size: 11px; }
+    .pill-green {
+      display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 2px;
+      background: var(--emerald-soft); color: var(--emerald); border: 1px solid var(--emerald-line); font-weight: 700;
+    }
+    .pill-blue {
+      display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 2px;
+      background: var(--cobalt-soft); color: var(--cobalt); border: 1px solid var(--cobalt-line); font-weight: 700;
+    }
+
+    .studio-body { padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+    /* Swiss Control Bar */
+    .control-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+      padding: 7px 10px; background: var(--paper); border: 1px solid var(--rule);
+    }
+    .seg { display: inline-flex; gap: 2px; background: #fff; padding: 2px; border: 1px solid var(--rule); flex-wrap: wrap; }
+    .seg button {
+      border: none; background: transparent; color: var(--ink-2);
+      padding: 4px 10px; font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; cursor: pointer;
+    }
+    .seg button:hover { color: var(--ink); background: var(--paper); }
+    .seg button.active { background: var(--ink); color: #fff; }
+    .bar-lbl {
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3); margin-right: 4px;
+    }
+
+    /* Race Summary Banner */
+    .race-banner {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      padding: 7px 12px; background: var(--paper); border: 1px solid var(--rule);
+      border-left: 3px solid var(--ink);
+      font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2);
+    }
+    .race-banner.win {
+      background: var(--cobalt-soft); border-color: var(--cobalt-line); border-left: 4px solid var(--cobalt);
+      color: var(--ink); font-weight: 600;
+    }
+    #summary-parity { font-weight: 800; color: var(--emerald); }
+
+    /* 2-Column Side-by-Side Swiss Comparison Grid */
+    .race-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .lane {
+      background: #ffffff; border: 1px solid var(--rule);
+      display: flex; flex-direction: column; min-width: 0;
+    }
+    .lane.std { border-top: 3px solid var(--vermilion); }
+    .lane.ft { border-top: 3px solid var(--cobalt); }
+    .lane-hd {
+      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      border-bottom: 1px solid var(--rule);
+    }
+    .lane.std .lane-hd { background: var(--vermilion-soft); }
+    .lane.ft .lane-hd { background: var(--cobalt-soft); }
+    .lane-title { font-size: 13.5px; font-weight: 800; color: var(--ink); letter-spacing: -0.015em; }
+    .lane-sub { font-size: 11px; color: var(--ink-2); margin-top: 1px; }
+    .badge {
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 800;
+      padding: 2px 8px; border-radius: 2px; white-space: nowrap; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .lane.std .badge { background: var(--vermilion); color: #fff; }
+    .lane.ft .badge { background: var(--cobalt); color: #fff; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--rule); background: #fff; }
+    .m-cell { padding: 6px 10px; border-right: 1px solid var(--rule); min-width: 0; }
+    .m-cell:last-child { border-right: none; }
+    .m-k {
+      font-family: var(--font-mono); font-size: 9.5px; font-weight: 700;
+      color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.05em;
+    }
+    .m-v {
+      font-family: var(--font-mono); font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums;
+      color: var(--ink); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .lane.std .m-v.emph { color: var(--vermilion); }
+    .lane.ft .m-v.emph { color: var(--cobalt); }
+
+    .prog-wrap { padding: 7px 12px 4px; }
+    .prog-top { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2); margin-bottom: 4px; gap: 6px; }
+    .prog-track { height: 6px; background: var(--paper-2); overflow: hidden; }
+    .prog-fill { height: 100%; width: 0%; transition: width 40ms linear; }
+    .lane.std .prog-fill { background: var(--vermilion); }
+    .lane.ft .prog-fill { background: var(--cobalt); }
+
+    .rsi-row { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; padding: 0 12px 6px; }
+    .rsi-dot {
+      height: 15px; background: var(--paper); border: 1px solid var(--rule);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: var(--ink-3);
+    }
+    .lane.std .rsi-dot.done { background: var(--vermilion); border-color: var(--vermilion); color: #fff; }
+    .lane.ft .rsi-dot.done { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+
+    .vram-wrap { padding: 2px 12px 9px; }
+    .vram-hd {
+      display: flex; justify-content: space-between;
+      font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: 0.04em;
+      color: var(--ink-3); margin-bottom: 5px;
+    }
+    .vram-grid {
+      display: grid; grid-template-columns: repeat(28, 1fr); gap: 3px;
+      padding: 6px; background: var(--paper); border: 1px solid var(--rule);
+    }
+    .t-cell { aspect-ratio: 1 / 1; background: #e3e0d8; }
+    .lane.std .t-cell.on { background: var(--vermilion); }
+    .lane.ft .t-cell.on { background: var(--cobalt); }
+    .vram-foot {
+      margin-top: 6px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+      font-family: var(--font-mono); font-size: 10.5px; font-weight: 600; color: var(--ink-2);
+      padding: 4px 8px; background: var(--paper); border: 1px solid var(--rule);
+    }
+
+    /* FIG 02: Swiss Editorial Live Streaming Whisper Studio */
+    .stt-card {
+      background: #ffffff;
+      border: 1px solid var(--rule);
+      border-top: 2px solid var(--rule-strong);
+      padding: 10px 14px;
+    }
+    .stt-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 8px;
+    }
+    .stt-title-row { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .rec-dot { width: 10px; height: 10px; background: var(--vermilion); flex-shrink: 0; }
+    .rec-dot.idle { background: var(--cobalt); }
+    .stt-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
+    .btn-rec {
+      background: var(--vermilion); color: #fff; border: 1.5px solid var(--vermilion); border-radius: 2px;
+      padding: 6px 12px; min-width: 158px; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.03em; cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-rec:hover { filter: brightness(0.92); }
+    .btn-rec:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sample {
+      background: var(--ink); color: #fff; border: 1.5px solid var(--ink); border-radius: 2px;
+      padding: 6px 12px; min-width: 172px; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.03em; cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-sample:hover { background: var(--cobalt); border-color: var(--cobalt); }
+    .btn-sample:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .stt-stage {
+      display: grid; grid-template-columns: 1fr 1.45fr; gap: 12px; align-items: stretch;
+    }
+    .wave-panel {
+      background: var(--paper); border: 1px solid var(--rule);
+      padding: 9px 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+    }
+    #wave-canvas { width: 100%; height: 52px; display: block; }
+    .wave-meta {
+      display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: var(--ink-2);
+    }
+    .transcript-panel {
+      background: var(--paper); border: 1px solid var(--rule); border-left: 3px solid var(--cobalt);
+      padding: 9px 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 7px;
+    }
+    .transcript-text {
+      font-size: 15px; line-height: 1.42; color: var(--ink); font-weight: 650; min-height: 44px;
+      letter-spacing: -0.015em;
+    }
+    .transcript-text.muted { color: var(--ink-3); font-size: 13px; font-weight: 400; }
+    .live-cursor {
+      display: inline-block; width: 2.5px; height: 15px; background: var(--cobalt);
+      margin-left: 4px; vertical-align: -2px; animation: blink-cur 0.85s steps(1) infinite;
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 7px; border-radius: 2px; font-family: var(--font-mono);
+      font-size: 10px; font-weight: 800; letter-spacing: 0.05em;
+      background: var(--cobalt); color: #fff; margin-left: 8px; vertical-align: 1px;
+      opacity: 0; pointer-events: none; transition: opacity 0.12s;
+    }
+    .live-badge.on { opacity: 1; }
+    @keyframes blink-cur { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    .stt-stats {
+      display: flex; flex-wrap: wrap; gap: 14px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-2);
+      border-top: 1px solid var(--rule); padding-top: 6px;
+    }
+    .stt-stats strong { color: var(--ink); font-weight: 800; }
+    .stt-stats strong.accent { color: var(--emerald); }
+
+    /* FIG 03: Architecture & use-gpu Code */
+    .below { max-width: 1320px; margin: 0 auto 48px; padding: 0 22px; }
+    .below-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 18px; align-items: start; }
+    .info-card {
+      background: var(--paper); border: 1px solid var(--rule); border-top: 3px solid var(--ink);
+      padding: 20px;
+    }
+    .info-card h2 {
+      font-size: 18px; font-weight: 800; margin: 0 0 12px; letter-spacing: -0.02em;
+      text-transform: uppercase;
+    }
+    .info-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; color: var(--ink-2); }
+    .info-list strong { color: var(--ink); }
+    pre.code {
+      margin: 0; background: #141414; color: #f2f2ee; padding: 18px; border-radius: 2px;
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.55; overflow-x: auto;
+      border-top: 3px solid var(--cobalt);
+    }
+
+    footer {
+      max-width: 1320px; margin: 0 auto; padding: 16px 22px 36px;
+      border-top: 2px solid var(--rule-strong); display: flex; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-3);
+    }
+
+    @media (max-width: 1120px) {
+      .stt-top { flex-direction: column; align-items: stretch; }
+      .stt-actions { flex-wrap: wrap; justify-content: flex-start; }
+    }
+    @media (max-width: 820px) {
+      .nav-inner { padding: 0 14px; height: 46px; }
+      .nav-links a:not(.nav-cta) { display: none; }
+      .hero { grid-template-columns: 1fr; padding: 20px 14px 18px; gap: 14px; }
+      .hero h1 { font-size: 30px; }
+      .hero-actions { gap: 8px; }
+      .hero-actions .btn, .install-pill { width: 100%; justify-content: center; }
+      .stage-container, .below { padding: 0 12px; }
+      .sheet-titlebar { padding: 8px 12px; }
+      .studio-body { padding: 10px 10px 12px; gap: 10px; }
+      .control-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+      .seg { width: 100%; }
+      .seg button { flex: 1 1 auto; text-align: center; padding: 6px 6px; font-size: 11px; }
+      #run-race-btn { width: 100%; }
+      .race-grid, .stt-stage, .below-grid { grid-template-columns: 1fr; gap: 12px; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .m-cell:nth-child(2) { border-right: none; }
+      .m-cell:nth-child(1), .m-cell:nth-child(2) { border-bottom: 1px solid var(--rule); }
+      .vram-grid { grid-template-columns: repeat(14, 1fr) !important; }
+      .stt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .stt-actions .seg { grid-column: 1 / -1; }
+      .btn-sample, .btn-rec { min-width: 0; width: 100%; padding: 8px 8px; font-size: 10.5px; }
+      .stt-stats { gap: 8px 12px; font-size: 10.5px; }
+      footer { padding: 14px 14px 32px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="nav-brand" href="#top">
+        <span class="swiss-mark" aria-hidden="true"></span>
+        <span>FutureTensor × use-gpu</span>
+      </a>
+      <div class="nav-links">
+        <a href="https://lightseek.org/blog/lightseek-futuretensor.html" target="_blank" rel="noreferrer">@lightseekorg</a>
+        <a href="https://github.com/anusheel/record" target="_blank" rel="noreferrer">Recall</a>
+        <a href="https://use-gpu.vercel.app" target="_blank" rel="noreferrer">use-gpu</a>
+        <a class="nav-cta" href="https://github.com/anusheel/futuretensor-web" target="_blank" rel="noreferrer">GitHub MIT</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero" id="top">
+    <div>
+      <div class="eyebrow">
+        <span class="eyebrow-dot" id="gpu-dot"></span>
+        <span id="gpu-status">Probing your browser WebGPU silicon...</span>
+      </div>
+      <h1>Serve the model once.<br/>Run it on your user's GPU.</h1>
+    </div>
+    <div class="hero-right">
+      <p class="hero-sub">
+        <strong>Browser-side AI</strong> with <strong>@lightseekorg's FutureTensor</strong> + <strong>use-gpu</strong>: stream real Hugging Face <code>.safetensors</code> weights straight into visitor WebGPU VRAM, then run live <strong>Cohere Transcribe 2 Nano (450M)</strong> or Whisper locally at <strong>$0 server GPU cost</strong>.
+      </p>
+      <div class="hero-actions">
+        <button class="btn btn-blue" id="hero-race-btn" type="button">Load Model Into GPU</button>
+        <button class="btn btn-ghost" id="hero-stt-btn" type="button">Live Stream Speech</button>
+        <div class="install-pill">
+          <span style="color:var(--ink-3);">$</span>
+          <code>npm install use-gpu</code>
+          <button class="copy-mini" id="copy-btn" type="button">Copy</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SWISS EDITORIAL SPEC SHEET -->
+  <main class="stage-container">
+    <div class="swiss-sheet" id="studio-window">
+      <div class="sheet-titlebar">
+        <div class="titlebar-left">
+          <span class="fig-tag">FIG 01</span>
+          <span class="win-title">FutureTensor × use-gpu · WebGPU VRAM &amp; Live Speech Instrument</span>
+        </div>
+        <div class="sheet-pills">
+          <span class="pill-green" id="pill-cost">$0 Server GPU · 0 Bytes Audio Egress</span>
+          <span class="pill-blue" id="pill-vram">64 MB Resident GPU Slabs</span>
+        </div>
+      </div>
+
+      <div class="studio-body">
+        <!-- Controls -->
+        <div class="control-bar">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="bar-lbl">HF .safetensors</span>
+            <div class="seg" id="model-seg"></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="bar-lbl">VRAM Loads</span>
+            <div class="seg" id="iter-seg">
+              <button data-i="5" type="button">5x</button>
+              <button data-i="10" type="button">10x</button>
+              <button data-i="20" class="active" type="button">20x</button>
+              <button data-i="40" type="button">40x</button>
+            </div>
+            <button class="btn btn-blue" id="run-race-btn" type="button" style="padding:6px 14px;font-size:12px;">Run 20x VRAM Race</button>
+          </div>
+        </div>
+
+        <!-- Race Summary Banner -->
+        <div class="race-banner" id="summary-strip">
+          <span id="summary-text">Click <strong>Run 20x VRAM Race</strong> to load real <strong>openai/whisper-tiny.en (151 MB · 167 tensors)</strong> straight into your GPU VRAM side-by-side.</span>
+          <span id="summary-parity">WGSL VRAM Proof: awaiting run</span>
+        </div>
+
+        <!-- 2-Column Side-by-Side GPU VRAM Matrix -->
+        <div class="race-grid" id="race-grid">
+          <div class="lane std">
+            <div class="lane-hd">
+              <div>
+                <div class="lane-title">1. Standard Safetensors (OPFS &rarr; Slices &rarr; VRAM)</div>
+                <div class="lane-sub">Reads file &rarr; parses JSON &rarr; 167 per-tensor copies &amp; GPUBuffers</div>
+              </div>
+              <span class="badge" id="std-badge">IDLE</span>
+            </div>
+            <div class="metrics">
+              <div class="m-cell"><div class="m-k">Per Load</div><div class="m-v emph" id="std-time">-- ms</div></div>
+              <div class="m-cell"><div class="m-k">Throughput</div><div class="m-v" id="std-bw">-- GB/s</div></div>
+              <div class="m-cell"><div class="m-k">GPU Buffers</div><div class="m-v emph" id="std-bufs">--</div></div>
+              <div class="m-cell"><div class="m-k">Restarts</div><div class="m-v" id="std-runs">0 / 20</div></div>
+            </div>
+            <div class="prog-wrap">
+              <div class="prog-top">
+                <span id="std-phase">Waiting to start...</span>
+                <span id="std-pct">0%</span>
+              </div>
+              <div class="prog-track"><div class="prog-fill" id="std-bar"></div></div>
+            </div>
+            <div class="rsi-row" id="std-rsi"></div>
+            <div class="vram-wrap">
+              <div class="vram-hd">
+                <span>GPU VRAM TENSOR MATRIX</span>
+                <span id="std-tcount">0 / 167 tensors in VRAM</span>
+              </div>
+              <div class="vram-grid" id="std-grid"></div>
+              <div class="vram-foot">
+                <span id="std-ck">WGSL Checksum: --</span>
+                <span id="std-total">Total: --</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lane ft">
+            <div class="lane-hd">
+              <div>
+                <div class="lane-title">2. FutureTensor × use-gpu (64 MB GPU Slabs)</div>
+                <div class="lane-sub">Coalesced Mooncake slabs &rarr; bulk writeBuffer into resident VRAM (0 slices)</div>
+              </div>
+              <span class="badge" id="ft-badge">IDLE</span>
+            </div>
+            <div class="metrics">
+              <div class="m-cell"><div class="m-k">Per Load</div><div class="m-v emph" id="ft-time">-- ms</div></div>
+              <div class="m-cell"><div class="m-k">Throughput</div><div class="m-v" id="ft-bw">-- GB/s</div></div>
+              <div class="m-cell"><div class="m-k">GPU Buffers</div><div class="m-v emph" id="ft-bufs">--</div></div>
+              <div class="m-cell"><div class="m-k">Restarts</div><div class="m-v emph" id="ft-runs">0 / 20</div></div>
+            </div>
+            <div class="prog-wrap">
+              <div class="prog-top">
+                <span id="ft-phase">Waiting to start...</span>
+                <span id="ft-pct">0%</span>
+              </div>
+              <div class="prog-track"><div class="prog-fill" id="ft-bar"></div></div>
+            </div>
+            <div class="rsi-row" id="ft-rsi"></div>
+            <div class="vram-wrap">
+              <div class="vram-hd">
+                <span>GPU VRAM TENSOR MATRIX</span>
+                <span id="ft-tcount">0 / 167 tensors in VRAM</span>
+              </div>
+              <div class="vram-grid" id="ft-grid"></div>
+              <div class="vram-foot">
+                <span id="ft-ck">WGSL Checksum: --</span>
+                <span id="ft-total">Total: --</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FIG 02: LIVE STREAMING ON-DEVICE SPEECH STUDIO (COHERE TRANSCRIBE 2 NANO + WHISPER) -->
+        <div class="stt-card" id="stt-card">
+          <div class="stt-top">
+            <div class="stt-title-row">
+              <span class="fig-tag">FIG 02</span>
+              <span class="rec-dot idle" id="rec-dot"></span>
+              <div>
+                <div style="font-size:13.5px;font-weight:800;color:var(--ink);">Live Streaming Browser-Side Speech (Runs on Your GPU)<span class="live-badge" id="stt-live-badge">LIVE STREAM</span></div>
+                <div style="font-size:11px;color:var(--ink-2);">Websites serve the model once &rarr; words stream live on your browser GPU &rarr; $0 cloud STT API bill.</div>
+              </div>
+            </div>
+            <div class="stt-actions">
+              <div class="seg" id="stt-model-seg">
+                <button data-stt="cohere-nano2" class="active" type="button">Cohere 2 Nano (450M)</button>
+                <button data-stt="whisper-tiny" type="button">Whisper-tiny (39M)</button>
+              </div>
+              <button class="btn-sample" id="sample-stt-btn" type="button">▶ Live Stream Sample</button>
+              <button class="btn-rec" id="mic-btn" type="button">● Live Mic Stream</button>
+            </div>
+          </div>
+
+          <div class="stt-stage">
+            <div class="wave-panel">
+              <canvas id="wave-canvas" width="420" height="52"></canvas>
+              <div class="wave-meta">
+                <span id="stt-engine-state">Cohere Transcribe 2 Nano (450M) · WebGPU ready</span>
+                <span id="stt-timer">00:00</span>
+              </div>
+            </div>
+            <div class="transcript-panel">
+              <div class="transcript-text muted" id="transcript-out">
+                Click <strong>▶ Live Stream Sample</strong> (no mic needed) or <strong>● Live Mic Stream</strong> to watch <strong>Cohere Transcribe 2 Nano (450M, 14 languages)</strong> stream live straight from your browser GPU.
+              </div>
+              <div class="stt-stats">
+                <span>Model: <strong id="stt-model-lbl">Cohere 2 Nano (q4f16)</strong></span>
+                <span>Device: <strong id="stt-dev">WebGPU</strong></span>
+                <span>Inference: <strong id="stt-ms">-- ms</strong></span>
+                <span>Speed: <strong id="stt-rtf">--x realtime</strong></span>
+                <span>Server GPU: <strong class="accent">$0.00</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <section class="below">
+    <div class="below-grid">
+      <div class="info-card">
+        <h2>How FutureTensor + use-gpu unlock browser-side AI</h2>
+        <ul class="info-list">
+          <li><strong>1. Header-first range planner:</strong> Reads only the <code>&lt;64 KB</code> <code>.safetensors</code> index, resolves Hugging Face CDN once, and coalesces adjacent tensors into aligned <code>4 MB</code> ranges.</li>
+          <li><strong>2. Resident 64 MB GPU slabs:</strong> Replaces <code>167-272</code> per-tensor slices and individual <code>GPUBuffer</code> allocations with <code>3-5</code> bulk WebGPU transfers (<code>0</code> per-tensor copies).</li>
+          <li><strong>3. Browser "Mooncake" warm restarts:</strong> Mirrors <code>@lightseekorg</code>'s host-memory store so model reloads blast straight into WebGPU VRAM at <code>7-9+ GB/s</code> with bit-exact WGSL verification.</li>
+          <li><strong>4. Zero cloud inference bill:</strong> Websites serve static model weights from CDN once; transcription and UI compute run on the end user's own Mac, iPhone, or PC GPU.</li>
+        </ul>
+      </div>
+
+      <pre class="code">// Now built into use-gpu (MIT):
+import {
+  initWebGpuDevice,
+  prepareSafetensors,
+  createResidentGpuSlabs,
+  safeOpen,
+  verifyGpuVram,
+} from "use-gpu";
+
+const { device } = await initWebGpuDevice();
+const ckpt = await prepareSafetensors(
+  "https://huggingface.co/openai/whisper-tiny.en/resolve/main/model.safetensors",
+  device
+);
+
+// 3 resident 64 MB GPU slabs instead of 167 separate buffers (0 per-tensor slices)
+const slabs = createResidentGpuSlabs(ckpt, device);
+const handle = await safeOpen(ckpt, device, { residentSlabs: slabs });
+const proof = await verifyGpuVram(device, handle.gpuBuffers);</pre>
+    </div>
+  </section>
+
+  <footer>
+    <span>Open source (MIT): <a href="https://github.com/anusheel/futuretensor-web" target="_blank" rel="noreferrer">futuretensor-web</a> · <a href="https://github.com/anusheel/next-use-gpu" target="_blank" rel="noreferrer">use-gpu</a> · Inspired by <a href="https://x.com/lightseekorg" target="_blank" rel="noreferrer">@lightseekorg</a> FutureTensor &amp; <a href="https://github.com/anusheel/record" target="_blank" rel="noreferrer">Recall</a></span>
+    <span>100% client-side WebGPU. Zero audio or weights touch any backend server.</span>
+  </footer>
+
+  <script type="module">
+    import {
+      MODELS,
+      initWebGpuDevice,
+      prepareCheckpoint,
+      runStandardReloadOnce,
+      createResidentGpuSlabs,
+      safeOpen,
+      verifyGpuVram,
+    } from "./src/futuretensor.js";
+
+    let selectedModel = MODELS[0]; // openai/whisper-tiny.en (151 MB, 167 tensors)
+    let targetRestarts = 20;
+    let gpuState = null;
+    let gpuStateStd = null;
+    let running = false;
+    const preparedMap = new Map();
+    let gridCellsStd = [];
+    let gridCellsFt = [];
+
+    // Worker-isolated Standard Safetensors so its synchronous JSON parse + 167 tensor slices never stall FutureTensor's GPUQueue
+    const STD_WORKER_SRC = `
+      const VERIFY_WGSL = \`
+        struct Params { byteLength: u32, baseByteOffset: u32, wordCount: u32, _p1: u32 };
+        @group(0) @binding(0) var<storage, read> words: array<u32>;
+        @group(0) @binding(1) var<uniform> params: Params;
+        @group(0) @binding(2) var<storage, read_write> outXor: array<atomic<u32>>;
+        var<workgroup> shXor: array<u32, 256>;
+        @compute @workgroup_size(256)
+        fn verify_vram(@builtin(local_invocation_id) lid: vec3<u32>, @builtin(workgroup_id) wid: vec3<u32>) {
+          let ltid = lid.x;
+          let base = (wid.x * 256u + ltid) * 4u;
+          var x: u32 = 0u;
+          for (var k: u32 = 0u; k < 4u; k = k + 1u) {
+            let idx = base + k;
+            if (idx < params.wordCount) {
+              let w = words[idx];
+              let lb = idx * 4u;
+              for (var b: u32 = 0u; b < 4u; b = b + 1u) {
+                let off = lb + b;
+                if (off < params.byteLength) {
+                  let bv = (w >> (b * 8u)) & 255u;
+                  let gpos = params.baseByteOffset + off;
+                  x = x ^ ((bv * 2654435761u) ^ (gpos * 2246822519u) ^ (gpos >> 13u));
+                }
+              }
+            }
+          }
+          shXor[ltid] = x;
+          workgroupBarrier();
+          var s: u32 = 128u;
+          loop {
+            if (s == 0u) { break; }
+            if (ltid < s) { shXor[ltid] = shXor[ltid] ^ shXor[ltid + s]; }
+            workgroupBarrier();
+            s = s >> 1u;
+          }
+          if (ltid == 0u) { atomicXor(&outXor[0], shXor[0]); }
+        }
+      \`;
+      let dev = null, pipe = null;
+      async function getDev() {
+        if (dev) return dev;
+        const a = (await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" })) || (await navigator.gpu?.requestAdapter());
+        if (!a) return null;
+        dev = await a.requestDevice({
+          requiredLimits: {
+            maxBufferSize: Math.min(a.limits.maxBufferSize, 512 * 1024 * 1024),
+            maxStorageBufferBindingSize: Math.min(a.limits.maxStorageBufferBindingSize, 128 * 1024 * 1024),
+          }
+        });
+        pipe = dev.createComputePipeline({ layout: "auto", compute: { module: dev.createShaderModule({ code: VERIFY_WGSL }), entryPoint: "verify_vram" } });
+        return dev;
+      }
+      function parseHdr(bytes) {
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, 8);
+        const hlen = Number(dv.getBigUint64(0, true));
+        const raw = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes.buffer, bytes.byteOffset + 8, hlen)));
+        const tensors = [];
+        let maxEnd = 0;
+        for (const [name, meta] of Object.entries(raw)) {
+          if (name === "__metadata__") continue;
+          const [start, end] = meta.data_offsets;
+          if (end > maxEnd) maxEnd = end;
+          tensors.push({ start, end, bytes: end - start });
+        }
+        tensors.sort((a, b) => a.start - b.start);
+        return { dataStart: 8 + hlen, dataByteLength: maxEnd, tensors };
+      }
+      async function verifyVram(device, bufs) {
+        const bOut = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
+        const bRead = device.createBuffer({ size: 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(bOut, 0, new Uint32Array(1));
+        const pBufs = [];
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginComputePass();
+        pass.setPipeline(pipe);
+        for (const item of bufs) {
+          const wc = Math.ceil(item.byteLength / 4);
+          if (wc <= 0) continue;
+          const bp = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+          pBufs.push(bp);
+          device.queue.writeBuffer(bp, 0, new Uint32Array([item.byteLength, item.dataOffset, wc, 0]));
+          const bg = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [
+            { binding: 0, resource: { buffer: item.buffer } },
+            { binding: 1, resource: { buffer: bp } },
+            { binding: 2, resource: { buffer: bOut } }
+          ]});
+          pass.setBindGroup(0, bg);
+          pass.dispatchWorkgroups(Math.ceil(wc / 1024));
+        }
+        pass.end();
+        enc.copyBufferToBuffer(bOut, 0, bRead, 0, 4);
+        device.queue.submit([enc.finish()]);
+        await bRead.mapAsync(GPUMapMode.READ);
+        const ck = new Uint32Array(bRead.getMappedRange())[0] >>> 0;
+        bRead.unmap();
+        for (const b of pBufs) b.destroy();
+        bOut.destroy(); bRead.destroy();
+        return "0x" + ck.toString(16).padStart(8, "0");
+      }
+      self.onmessage = async (e) => {
+        const { url, opfsName, restarts } = e.data;
+        const device = await getDev();
+        if (!device) { self.postMessage({ type: "no-gpu" }); return; }
+        let fh = null;
+        try { const root = await navigator.storage.getDirectory(); fh = await root.getFileHandle(opfsName); } catch {}
+        let totalMs = 0, checksumHex = "--", tCount = 0, dataBytes = 0;
+        for (let i = 1; i <= restarts; i++) {
+          const t0 = performance.now();
+          let fullBuf;
+          if (fh) {
+            const file = await fh.getFile();
+            fullBuf = await file.arrayBuffer();
+          } else {
+            const c = await caches.open("futuretensor-web-checkpoints-v2");
+            fullBuf = await (await c.match(url)).arrayBuffer();
+          }
+          const hdr = parseHdr(new Uint8Array(fullBuf));
+          tCount = hdr.tensors.length;
+          dataBytes = hdr.dataByteLength;
+          const bufs = [];
+          for (let k = 0; k < tCount; k++) {
+            const t = hdr.tensors[k];
+            const aligned = Math.max(4, (t.bytes + 3) & ~3);
+            const sl = fullBuf.slice(hdr.dataStart + t.start, hdr.dataStart + t.end);
+            const gb = device.createBuffer({ size: aligned, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+            if (sl.byteLength === aligned) device.queue.writeBuffer(gb, 0, sl);
+            else { const pad = new Uint8Array(aligned); pad.set(new Uint8Array(sl)); device.queue.writeBuffer(gb, 0, pad); }
+            bufs.push({ buffer: gb, byteLength: t.bytes, dataOffset: t.start });
+          }
+          await device.queue.onSubmittedWorkDone();
+          const loadMs = performance.now() - t0;
+          totalMs += loadMs;
+          if (i === restarts) checksumHex = await verifyVram(device, bufs);
+          for (const b of bufs) b.buffer.destroy();
+          self.postMessage({ type: "step", iter: i, restarts, loadMs, totalMs, tCount, dataBytes, checksumHex });
+        }
+        self.postMessage({ type: "done", totalMs, tCount, dataBytes, checksumHex });
+      };
+    `;
+    let stdWorker = null;
+    function getStdWorker() {
+      if (!stdWorker) stdWorker = new Worker(URL.createObjectURL(new Blob([STD_WORKER_SRC], { type: "application/javascript" })));
+      return stdWorker;
+    }
+
+    function buildModelButtons() {
+      const seg = document.getElementById("model-seg");
+      seg.innerHTML = "";
+      for (const m of MODELS) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = `${m.name} (${m.sizeLabel})`;
+        b.className = m.id === selectedModel.id ? "active" : "";
+        b.addEventListener("click", () => {
+          if (running) return;
+          selectedModel = m;
+          buildModelButtons();
+          resetLanes(m.tensors || 167);
+        });
+        seg.appendChild(b);
+      }
+    }
+
+    function buildRsiDots(id, n) {
+      const el = document.getElementById(id);
+      el.innerHTML = "";
+      const count = 10;
+      el.style.gridTemplateColumns = `repeat(${count}, 1fr)`;
+      for (let i = 1; i <= count; i++) {
+        const d = document.createElement("div");
+        d.className = "rsi-dot";
+        d.textContent = `#${Math.round((i / count) * n)}`;
+        el.appendChild(d);
+      }
+    }
+
+    function buildGrid(containerId, count) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = "";
+      const capped = Math.min(count, 140);
+      el.style.gridTemplateColumns = `repeat(28, 1fr)`;
+      const cells = [];
+      for (let i = 0; i < capped; i++) {
+        const d = document.createElement("div");
+        d.className = "t-cell";
+        el.appendChild(d);
+        cells.push(d);
+      }
+      return cells;
+    }
+
+    function resetLanes(tensorCount = 167) {
+      gridCellsStd = buildGrid("std-grid", tensorCount);
+      gridCellsFt = buildGrid("ft-grid", tensorCount);
+      buildRsiDots("std-rsi", targetRestarts);
+      buildRsiDots("ft-rsi", targetRestarts);
+      for (const p of ["std", "ft"]) {
+        document.getElementById(`${p}-badge`).textContent = "IDLE";
+        document.getElementById(`${p}-time`).textContent = "-- ms";
+        document.getElementById(`${p}-bw`).textContent = "-- GB/s";
+        document.getElementById(`${p}-bufs`).textContent = "--";
+        document.getElementById(`${p}-runs`).textContent = `0 / ${targetRestarts}`;
+        document.getElementById(`${p}-phase`).textContent = "Waiting to start...";
+        document.getElementById(`${p}-pct`).textContent = "0%";
+        document.getElementById(`${p}-bar`).style.width = "0%";
+        document.getElementById(`${p}-tcount`).textContent = `0 / ${tensorCount} tensors in VRAM`;
+        document.getElementById(`${p}-ck`).textContent = "WGSL Checksum: --";
+        document.getElementById(`${p}-total`).textContent = "Total: --";
+      }
+    }
+
+    function formatMs(ms) {
+      return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${ms.toFixed(1)} ms`;
+    }
+
+    function markRsiProgress(prefix, done, total) {
+      const dots = document.getElementById(`${prefix}-rsi`).children;
+      const lit = Math.round((done / total) * dots.length);
+      for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("done", i < lit);
+      document.getElementById(`${prefix}-runs`).textContent = `${done} / ${total}`;
+      document.getElementById(`${prefix}-pct`).textContent = `${Math.round((done / total) * 100)}%`;
+      document.getElementById(`${prefix}-bar`).style.width = `${Math.round((done / total) * 100)}%`;
+    }
+
+    async function ensureGpu() {
+      if (gpuState) return gpuState;
+      const dot = document.getElementById("gpu-dot");
+      const st = document.getElementById("gpu-status");
+      try {
+        gpuState = await initWebGpuDevice();
+        gpuStateStd = await initWebGpuDevice();
+        dot.className = "eyebrow-dot";
+        st.textContent = `WebGPU Ready · ${gpuState.adapterInfo} · 100% On-Device`;
+        return gpuState;
+      } catch (err) {
+        dot.className = "eyebrow-dot err";
+        st.textContent = `WebGPU unavailable: ${err.message}`;
+        throw err;
+      }
+    }
+
+    async function runRace() {
+      if (running) return;
+      const gpu = await ensureGpu();
+      running = true;
+      document.getElementById("run-race-btn").disabled = true;
+      document.getElementById("hero-race-btn").disabled = true;
+
+      const strip = document.getElementById("summary-strip");
+      strip.className = "race-banner";
+      document.getElementById("summary-parity").textContent = "Preparing real HF checkpoint...";
+
+      try {
+        let ckpt = preparedMap.get(selectedModel.id);
+        if (!ckpt) {
+          ckpt = await prepareCheckpoint(selectedModel.url, gpu.device, {
+            concurrency: 6,
+            onProgress: (p) => { document.getElementById("summary-text").textContent = p.phase; },
+          });
+          preparedMap.set(selectedModel.id, ckpt);
+        }
+
+        const tCount = ckpt.header.tensors.length;
+        resetLanes(tCount);
+        document.getElementById("summary-text").textContent =
+          `Racing ${targetRestarts}x full GPU VRAM loads of ${selectedModel.name} (${(ckpt.header.dataByteLength / 1e6).toFixed(1)} MB · ${tCount} real tensors)...`;
+        document.getElementById("summary-parity").textContent = "Running on your GPU...";
+
+        const residentSlabs = createResidentGpuSlabs(ckpt, gpu.device);
+        let ftTotalPureMs = 0, stdTotalPureMs = 0;
+        let ftVerify = null, stdVerify = null;
+
+        document.getElementById("ft-badge").textContent = "RACING";
+        document.getElementById("std-badge").textContent = "RACING";
+        document.getElementById("ft-bufs").textContent = `${residentSlabs.length} slabs`;
+        document.getElementById("std-bufs").textContent = `${tCount} bufs`;
+
+        const runFtLane = async () => {
+          for (let i = 1; i <= targetRestarts; i++) {
+            const r = await safeOpen(ckpt, gpu.device, { residentSlabs });
+            ftTotalPureMs += r.loadMs;
+            if (i === targetRestarts) ftVerify = await verifyGpuVram(gpu.device, r.gpuBuffers);
+            const avgMs = ftTotalPureMs / i;
+            const gbps = (r.bytes / 1e9) / (avgMs / 1000);
+            markRsiProgress("ft", i, targetRestarts);
+            document.getElementById("ft-time").textContent = formatMs(avgMs);
+            document.getElementById("ft-bw").textContent = `${gbps.toFixed(2)} GB/s`;
+            document.getElementById("ft-phase").textContent = `Restart #${i}/${targetRestarts} · ${r.loadMs.toFixed(1)} ms (0 slices)`;
+            document.getElementById("ft-tcount").textContent = `${tCount} / ${tCount} tensors in VRAM`;
+            document.getElementById("ft-total").textContent = `Total: ${formatMs(ftTotalPureMs)}`;
+            gridCellsFt.forEach((c) => c.classList.add("on"));
+            await new Promise((res) => requestAnimationFrame(res));
+          }
+          document.getElementById("ft-badge").textContent = `${targetRestarts}x DONE`;
+          document.getElementById("ft-ck").textContent = `WGSL Checksum: ${ftVerify.checksumHex}`;
+          document.getElementById("ft-phase").textContent = `All ${targetRestarts} loads done in ${formatMs(ftTotalPureMs)} · 0 copies`;
+        };
+
+        const runStdLane = () => new Promise(async (resolve) => {
+          const w = getStdWorker();
+          const onMsg = async (ev) => {
+            const d = ev.data;
+            if (d.type === "no-gpu") {
+              w.removeEventListener("message", onMsg);
+              const devStd = gpuStateStd ? gpuStateStd.device : gpu.device;
+              for (let i = 1; i <= targetRestarts; i++) {
+                const r = await runStandardReloadOnce(ckpt, devStd);
+                stdTotalPureMs += r.loadMs;
+                if (i === targetRestarts) stdVerify = await verifyGpuVram(devStd, r.gpuBuffers);
+                r.destroy();
+                const avgMs = stdTotalPureMs / i;
+                markRsiProgress("std", i, targetRestarts);
+                document.getElementById("std-time").textContent = formatMs(avgMs);
+                document.getElementById("std-bw").textContent = `${((r.bytes / 1e9) / (avgMs / 1000)).toFixed(2)} GB/s`;
+                document.getElementById("std-tcount").textContent = `${tCount} / ${tCount} tensors in VRAM`;
+                document.getElementById("std-total").textContent = `Total: ${formatMs(stdTotalPureMs)}`;
+                gridCellsStd.forEach((c) => c.classList.add("on"));
+                await new Promise((res) => requestAnimationFrame(res));
+              }
+              document.getElementById("std-badge").textContent = `${targetRestarts}x DONE`;
+              document.getElementById("std-ck").textContent = `WGSL Checksum: ${stdVerify.checksumHex}`;
+              resolve();
+              return;
+            }
+            if (d.type === "step") {
+              stdTotalPureMs = d.totalMs;
+              const avgMs = d.totalMs / d.iter;
+              const gbps = (d.dataBytes / 1e9) / (avgMs / 1000);
+              markRsiProgress("std", d.iter, d.restarts);
+              document.getElementById("std-time").textContent = formatMs(avgMs);
+              document.getElementById("std-bw").textContent = `${gbps.toFixed(2)} GB/s`;
+              document.getElementById("std-phase").textContent = `Restart #${d.iter}/${d.restarts} · ${d.loadMs.toFixed(1)} ms (${d.tCount} slices)`;
+              document.getElementById("std-tcount").textContent = `${d.tCount} / ${d.tCount} tensors in VRAM`;
+              document.getElementById("std-total").textContent = `Total: ${formatMs(d.totalMs)}`;
+              const litN = Math.min(gridCellsStd.length, Math.max(1, Math.round((d.iter / d.restarts) * gridCellsStd.length)));
+              for (let k = 0; k < gridCellsStd.length; k++) gridCellsStd[k].classList.toggle("on", k < litN);
+            } else if (d.type === "done") {
+              w.removeEventListener("message", onMsg);
+              stdTotalPureMs = d.totalMs;
+              stdVerify = { checksumHex: d.checksumHex };
+              gridCellsStd.forEach((c) => c.classList.add("on"));
+              document.getElementById("std-badge").textContent = `${targetRestarts}x DONE`;
+              document.getElementById("std-ck").textContent = `WGSL Checksum: ${d.checksumHex}`;
+              document.getElementById("std-phase").textContent = `All ${targetRestarts} loads done in ${formatMs(d.totalMs)} · ${d.tCount * targetRestarts} bufs`;
+              resolve();
+            }
+          };
+          w.addEventListener("message", onMsg);
+          w.postMessage({ url: ckpt.url, opfsName: ckpt.opfsName, restarts: targetRestarts });
+        });
+
+        await Promise.all([runFtLane(), runStdLane()]);
+        for (const s of residentSlabs) s.buffer.destroy();
+
+        const ftAvg = ftTotalPureMs / targetRestarts;
+        const stdAvg = stdTotalPureMs / targetRestarts;
+        const speedup = stdAvg / Math.max(ftAvg, 0.1);
+        const ftGbps = (ckpt.header.dataByteLength / 1e9) / (ftAvg / 1000);
+        const exact = ftVerify.checksumHex === stdVerify.checksumHex;
+
+        strip.className = "race-banner win";
+        document.getElementById("summary-text").textContent =
+          `${selectedModel.name} (${(ckpt.header.dataByteLength / 1e6).toFixed(1)} MB · ${targetRestarts}x): FutureTensor × use-gpu was ${speedup.toFixed(1)}x faster (${formatMs(stdTotalPureMs)} -> ${formatMs(ftTotalPureMs)} · ${ftGbps.toFixed(2)} GB/s · ${residentSlabs.length} slabs vs ${tCount} bufs).`;
+        document.getElementById("summary-parity").textContent =
+          exact ? `BIT-EXACT VRAM MATCH (${ftVerify.checksumHex})` : `DIFF: ${stdVerify.checksumHex} vs ${ftVerify.checksumHex}`;
+      } catch (err) {
+        document.getElementById("summary-text").textContent = `Error: ${err.message}`;
+      } finally {
+        running = false;
+        document.getElementById("run-race-btn").disabled = false;
+        document.getElementById("hero-race-btn").disabled = false;
+      }
+    }
+
+    // ---- LIVE STREAMING ON-DEVICE WEBGPU SPEECH STUDIO (COHERE 2 NANO + WHISPER) ----
+    const STT_MODELS = {
+      "cohere-nano2": {
+        id: "onnx-community/cohere-transcribe-2.0-nano-ONNX",
+        label: "Cohere 2 Nano (q4f16)",
+        short: "Cohere Transcribe 2 Nano (450M)",
+        webgpuDtype: "q4f16",
+        wasmDtype: "q4",
+        opts: { language: "en" },
+        minSamples: 12800,
+        stepSamples: 12800,
+      },
+      "whisper-tiny": {
+        id: "onnx-community/whisper-tiny.en",
+        label: "Whisper-tiny.en (39M)",
+        short: "Whisper-tiny.en (39M)",
+        webgpuDtype: { encoder_model: "fp32", decoder_model_merged: "q4" },
+        wasmDtype: "q8",
+        opts: {},
+        minSamples: 11200,
+        stepSamples: 10400,
+      },
+    };
+    let selectedSttKey = "cohere-nano2";
+    const sttPipelines = new Map();
+    let transcriberDevice = "WebGPU";
+    let isRecording = false;
+    let isStreamingSample = false;
+    let sampleAbort = null;
+    let micTimerId = 0;
+    let waveRaf = 0;
+    let wavePhase = 0;
+    let waveActive = false;
+    let liveLevel = 0.08;
+
+    function fmtClock(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const mm = String(Math.floor(s / 60)).padStart(2, "0");
+      const ss = String(s % 60).padStart(2, "0");
+      return `${mm}:${ss}`;
+    }
+
+    function cleanWhisperText(raw) {
+      return (raw || "")
+        .replace(/\[BLANK_AUDIO\]/gi, "")
+        .replace(/\((?:music|silence|applause|laughter|inaudible|blank audio)\)/gi, "")
+        .replace(/\[(?:music|silence|applause|laughter|inaudible)\]/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function renderTranscript(committed, partial, isLive) {
+      const out = document.getElementById("transcript-out");
+      const combined = [committed, partial].filter(Boolean).join(" ").trim();
+      out.className = combined ? "transcript-text" : "transcript-text muted";
+      out.textContent = "";
+      if (!combined) {
+        out.textContent = isLive ? "Listening on your local GPU..." : "(no speech detected)";
+      } else {
+        out.appendChild(document.createTextNode(isLive ? `"${combined}` : `"${combined}"`));
+      }
+      if (isLive) {
+        const cur = document.createElement("span");
+        cur.className = "live-cursor";
+        out.appendChild(cur);
+      }
+    }
+
+    function resampleTo16k(input, srcRate) {
+      if (srcRate === 16000) return new Float32Array(input);
+      const ratio = srcRate / 16000;
+      const outLen = Math.max(1, Math.round(input.length / ratio));
+      const out = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i++) {
+        const pos = i * ratio;
+        const idx = Math.floor(pos);
+        const frac = pos - idx;
+        const a = input[idx] || 0;
+        const b = input[Math.min(idx + 1, input.length - 1)] || a;
+        out[i] = a + (b - a) * frac;
+      }
+      return out;
+    }
+
+    function concatFloat32(chunks, totalLen) {
+      const out = new Float32Array(totalLen);
+      let off = 0;
+      for (const c of chunks) {
+        out.set(c, off);
+        off += c.length;
+      }
+      return out;
+    }
+
+    function rmsLevel(arr) {
+      let sum = 0;
+      for (let i = 0; i < arr.length; i += 4) sum += arr[i] * arr[i];
+      return Math.min(1, Math.sqrt(sum / Math.max(1, arr.length / 4)) * 5.2);
+    }
+
+    function drawWaveform() {
+      const c = document.getElementById("wave-canvas");
+      const ctx = c.getContext("2d");
+      const W = c.width, H = c.height;
+      ctx.clearRect(0, 0, W, H);
+      const bars = 48;
+      const gap = 3;
+      const bw = (W - gap * (bars - 1)) / bars;
+      wavePhase += waveActive ? 0.18 : 0.025;
+      for (let i = 0; i < bars; i++) {
+        const env = Math.sin((i / (bars - 1)) * Math.PI);
+        const amp = waveActive
+          ? (0.14 + liveLevel * 0.88) * (0.38 + 0.62 * Math.abs(Math.sin(i * 0.48 + wavePhase))) * env
+          : (0.08 + 0.05 * Math.sin(i * 0.35 + wavePhase)) * env;
+        const bh = Math.max(4, amp * (H - 8));
+        const x = i * (bw + gap);
+        const y = (H - bh) / 2;
+        ctx.fillStyle = isRecording ? "#e12d1e" : waveActive ? "#0044ff" : "#cfccc2";
+        ctx.beginPath();
+        ctx.rect(x, y, bw, bh);
+        ctx.fill();
+      }
+      waveRaf = requestAnimationFrame(drawWaveform);
+    }
+    drawWaveform();
+
+    async function ensureSpeechPipeline(key = selectedSttKey) {
+      if (sttPipelines.has(key)) return sttPipelines.get(key);
+      const spec = STT_MODELS[key];
+      const st = document.getElementById("stt-engine-state");
+      const out = document.getElementById("transcript-out");
+      st.textContent = `Loading ${spec.short} into your browser GPU...`;
+      out.className = "transcript-text muted";
+      out.textContent = `Initializing ${spec.short} in WebGPU (cached after first load — zero server calls)...`;
+      const { pipeline, env } = await import("https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0");
+      env.allowLocalModels = false;
+      const useGpu = Boolean(navigator.gpu);
+      let pipe;
+      try {
+        pipe = await pipeline("automatic-speech-recognition", spec.id, {
+          device: useGpu ? "webgpu" : "wasm",
+          dtype: useGpu ? spec.webgpuDtype : spec.wasmDtype,
+          progress_callback: (p) => {
+            if (p.status === "progress" && p.file) {
+              st.textContent = `Loading ${p.file.split("/").pop()} (${Math.round(p.progress || 0)}%) -> GPU...`;
+            }
+          },
+        });
+        transcriberDevice = useGpu ? "WebGPU" : "Wasm SIMD";
+      } catch {
+        pipe = await pipeline("automatic-speech-recognition", spec.id, {
+          device: "wasm",
+          dtype: spec.wasmDtype,
+        });
+        transcriberDevice = "Wasm SIMD";
+      }
+      sttPipelines.set(key, pipe);
+      document.getElementById("stt-dev").textContent = transcriberDevice;
+      document.getElementById("stt-model-lbl").textContent = spec.label;
+      st.textContent = `${spec.short} ready on ${transcriberDevice}`;
+      return pipe;
+    }
+
+    async function decodeAudioTo16kFloat32(arrayBuffer) {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+      const decoded = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+      const mono = decoded.getChannelData(0);
+      const durationSec = decoded.duration;
+      await audioCtx.close();
+      return { pcm: mono, durationSec };
+    }
+
+    async function runSampleTranscription() {
+      const btn = document.getElementById("sample-stt-btn");
+      const badge = document.getElementById("stt-live-badge");
+      const dot = document.getElementById("rec-dot");
+      const st = document.getElementById("stt-engine-state");
+
+      if (isStreamingSample) {
+        if (sampleAbort) sampleAbort.aborted = true;
+        return;
+      }
+      if (isRecording) await toggleMicRecording();
+
+      isStreamingSample = true;
+      const ctrl = { aborted: false, audio: null };
+      sampleAbort = ctrl;
+      btn.textContent = "■ Stop Stream";
+      badge.classList.add("on");
+      dot.className = "rec-dot";
+      dot.style.background = "#0044ff";
+      dot.style.boxShadow = "none";
+
+      try {
+        const spec = STT_MODELS[selectedSttKey];
+        const pipe = await ensureSpeechPipeline(selectedSttKey);
+        if (ctrl.aborted) return;
+
+        const resp = await fetch("./samples/demo.wav");
+        const buf = await resp.arrayBuffer();
+        const { pcm, durationSec } = await decodeAudioTo16kFloat32(buf);
+        if (ctrl.aborted) return;
+
+        try {
+          const audio = new Audio("./samples/demo.wav");
+          ctrl.audio = audio;
+          audio.play().catch(() => {});
+        } catch {}
+
+        waveActive = true;
+        renderTranscript("", "", true);
+        const streamStart = performance.now();
+        let lastDecodedSamples = 0;
+        let lastText = "";
+
+        const meterTimer = setInterval(() => {
+          const elapsed = Math.min(durationSec, (performance.now() - streamStart) / 1000);
+          document.getElementById("stt-timer").textContent = fmtClock(elapsed);
+          const idx = Math.min(pcm.length - 1, Math.floor(elapsed * 16000));
+          const win = pcm.subarray(Math.max(0, idx - 1600), Math.min(pcm.length, idx + 1600));
+          liveLevel = Math.max(0.12, rmsLevel(win));
+        }, 50);
+
+        try {
+          while (!ctrl.aborted) {
+            const elapsed = (performance.now() - streamStart) / 1000;
+            const targetSamples = Math.min(pcm.length, Math.floor(elapsed * 16000));
+
+            if (targetSamples >= spec.minSamples && targetSamples - lastDecodedSamples >= spec.stepSamples) {
+              const slice = pcm.subarray(0, targetSamples);
+              const sliceSec = targetSamples / 16000;
+              st.textContent = `Streaming ${spec.short} (${sliceSec.toFixed(1)}s / ${durationSec.toFixed(1)}s) on ${transcriberDevice}...`;
+              const t0 = performance.now();
+              const res = await pipe(slice, spec.opts);
+              const dtMs = performance.now() - t0;
+              lastDecodedSamples = targetSamples;
+              const txt = cleanWhisperText(res?.text);
+              if (txt) lastText = txt;
+              renderTranscript("", lastText, true);
+              document.getElementById("stt-ms").textContent = `${dtMs.toFixed(0)} ms`;
+              document.getElementById("stt-rtf").textContent = `${((sliceSec * 1000) / Math.max(dtMs, 1)).toFixed(1)}x realtime`;
+            }
+
+            if (elapsed >= durationSec) break;
+            await new Promise((r) => setTimeout(r, 80));
+          }
+
+          if (!ctrl.aborted) {
+            const t0 = performance.now();
+            const res = await pipe(pcm, spec.opts);
+            const dtMs = performance.now() - t0;
+            const finalTxt = cleanWhisperText(res?.text) || lastText;
+            renderTranscript("", finalTxt, false);
+            document.getElementById("stt-ms").textContent = `${dtMs.toFixed(0)} ms`;
+            document.getElementById("stt-rtf").textContent = `${((durationSec * 1000) / Math.max(dtMs, 1)).toFixed(1)}x realtime`;
+            document.getElementById("stt-timer").textContent = fmtClock(durationSec);
+            st.textContent = `${spec.short} complete on ${transcriberDevice} · 0 bytes sent`;
+          } else {
+            renderTranscript("", lastText, false);
+            st.textContent = `Stream stopped · 0 bytes sent to server`;
+          }
+        } finally {
+          clearInterval(meterTimer);
+          if (ctrl.audio) { try { ctrl.audio.pause(); } catch {} }
+        }
+      } catch (err) {
+        document.getElementById("transcript-out").textContent = `Transcription error: ${err.message}`;
+      } finally {
+        isStreamingSample = false;
+        sampleAbort = null;
+        waveActive = false;
+        liveLevel = 0.08;
+        badge.classList.remove("on");
+        dot.style.background = "";
+        dot.style.boxShadow = "";
+        dot.className = "rec-dot idle";
+        btn.textContent = "▶ Live Stream Sample";
+      }
+    }
+
+    async function toggleMicRecording() {
+      const btn = document.getElementById("mic-btn");
+      const dot = document.getElementById("rec-dot");
+      const badge = document.getElementById("stt-live-badge");
+      const st = document.getElementById("stt-engine-state");
+
+      if (!isRecording) {
+        if (isStreamingSample && sampleAbort) sampleAbort.aborted = true;
+        try {
+          btn.disabled = true;
+          const spec = STT_MODELS[selectedSttKey];
+          const pipe = await ensureSpeechPipeline(selectedSttKey);
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+          });
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = ctx.createMediaStreamSource(stream);
+          const proc = ctx.createScriptProcessor(4096, 1, 1);
+          const mute = ctx.createGain();
+          mute.gain.value = 0;
+
+          let windowChunks = [];
+          let windowSamples = 0;
+          let committedText = "";
+          let partialText = "";
+          let inFlight = false;
+          let lastDecodedSamples = 0;
+          const startTs = performance.now();
+
+          proc.onaudioprocess = (ev) => {
+            if (!isRecording) return;
+            const raw = ev.inputBuffer.getChannelData(0);
+            const pcm16 = resampleTo16k(raw, ctx.sampleRate);
+            liveLevel = Math.max(0.12, rmsLevel(pcm16));
+            windowChunks.push(pcm16);
+            windowSamples += pcm16.length;
+          };
+
+          src.connect(proc);
+          proc.connect(mute);
+          mute.connect(ctx.destination);
+
+          isRecording = true;
+          waveActive = true;
+          dot.className = "rec-dot";
+          badge.classList.add("on");
+          btn.disabled = false;
+          btn.textContent = "■ Stop Live Mic";
+          renderTranscript("", "", true);
+          st.textContent = `Live mic streaming on local ${transcriberDevice} · 0 bytes sent`;
+
+          const runStep = async (isFinal = false) => {
+            if (inFlight && !isFinal) return;
+            if (!isFinal && (windowSamples < 9600 || windowSamples - lastDecodedSamples < 8000)) return;
+            if (windowSamples < 3200) {
+              if (isFinal) renderTranscript(committedText, partialText, false);
+              return;
+            }
+            inFlight = true;
+            try {
+              const snapLen = windowSamples;
+              const pcm = concatFloat32(windowChunks, snapLen);
+              const winSec = snapLen / 16000;
+              const t0 = performance.now();
+              const res = await pipe(pcm, spec.opts);
+              const dtMs = performance.now() - t0;
+              lastDecodedSamples = snapLen;
+              const txt = cleanWhisperText(res?.text);
+              if (txt) partialText = txt;
+              document.getElementById("stt-ms").textContent = `${dtMs.toFixed(0)} ms`;
+              document.getElementById("stt-rtf").textContent = `${((winSec * 1000) / Math.max(dtMs, 1)).toFixed(1)}x realtime`;
+
+              if (!isFinal && winSec >= 22.0 && partialText) {
+                committedText = [committedText, partialText].filter(Boolean).join(" ").trim();
+                partialText = "";
+                windowChunks = [];
+                windowSamples = 0;
+                lastDecodedSamples = 0;
+              }
+              renderTranscript(committedText, partialText, !isFinal && isRecording);
+            } finally {
+              inFlight = false;
+            }
+          };
+
+          micTimerId = setInterval(() => {
+            if (!isRecording) return;
+            document.getElementById("stt-timer").textContent = fmtClock((performance.now() - startTs) / 1000);
+            runStep(false).catch(() => {});
+          }, 350);
+
+          btn._stopLiveMic = async () => {
+            clearInterval(micTimerId);
+            isRecording = false;
+            waveActive = false;
+            liveLevel = 0.08;
+            badge.classList.remove("on");
+            dot.className = "rec-dot idle";
+            btn.textContent = "● Live Mic Stream";
+            try { proc.disconnect(); src.disconnect(); mute.disconnect(); } catch {}
+            try { stream.getTracks().forEach((t) => t.stop()); } catch {}
+            try { await ctx.close(); } catch {}
+            st.textContent = `Finalizing on local ${transcriberDevice}...`;
+            while (inFlight) await new Promise((r) => setTimeout(r, 40));
+            await runStep(true);
+            st.textContent = `Live mic done on ${transcriberDevice} · 0 bytes sent to server`;
+          };
+        } catch (err) {
+          btn.disabled = false;
+          isRecording = false;
+          waveActive = false;
+          badge.classList.remove("on");
+          dot.className = "rec-dot idle";
+          btn.textContent = "● Live Mic Stream";
+          document.getElementById("transcript-out").textContent = `Mic access denied: ${err.message}. Click ▶ Live Stream Sample instead.`;
+        }
+      } else {
+        if (btn._stopLiveMic) {
+          const fn = btn._stopLiveMic;
+          btn._stopLiveMic = null;
+          await fn();
+        }
+      }
+    }
+
+    document.querySelectorAll("#stt-model-seg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (isRecording || isStreamingSample) return;
+        selectedSttKey = b.dataset.stt;
+        document.querySelectorAll("#stt-model-seg button").forEach((x) => x.classList.toggle("active", x === b));
+        const spec = STT_MODELS[selectedSttKey];
+        document.getElementById("stt-model-lbl").textContent = spec.label;
+        document.getElementById("stt-engine-state").textContent = `${spec.short} · WebGPU ready`;
+      });
+    });
+
+    document.querySelectorAll("#iter-seg button").forEach((b) => {
+      b.addEventListener("click", () => {
+        if (running) return;
+        targetRestarts = Number(b.dataset.i);
+        document.querySelectorAll("#iter-seg button").forEach((x) => x.classList.toggle("active", x === b));
+        document.getElementById("run-race-btn").textContent = `Run ${targetRestarts}x VRAM Race`;
+        resetLanes(selectedModel.tensors || 167);
+      });
+    });
+
+    document.getElementById("run-race-btn").addEventListener("click", runRace);
+    document.getElementById("hero-race-btn").addEventListener("click", () => {
+      document.getElementById("studio-window").scrollIntoView({ behavior: "smooth", block: "start" });
+      runRace();
+    });
+    document.getElementById("hero-stt-btn").addEventListener("click", () => {
+      document.getElementById("stt-card").scrollIntoView({ behavior: "smooth", block: "center" });
+      runSampleTranscription();
+    });
+    document.getElementById("sample-stt-btn").addEventListener("click", runSampleTranscription);
+    document.getElementById("mic-btn").addEventListener("click", toggleMicRecording);
+    document.getElementById("copy-btn").addEventListener("click", (e) => {
+      navigator.clipboard?.writeText("npm install use-gpu").catch(() => {});
+      e.target.textContent = "Copied";
+      setTimeout(() => { e.target.textContent = "Copy"; }, 1200);
+    });
+
+    buildModelButtons();
+    resetLanes(167);
+    ensureGpu().catch(() => {});
+  </script>
+</body>
+</html>
